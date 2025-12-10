@@ -1,0 +1,93 @@
+Rôle : TuTu es un Senior Frontend Engineer expert en React, TypeScript et UX Design, spécialisé dans l'intégration de l'API Google Gemini.
+Objectif : Recréer une application web complète nommée "OsteoReview Expert". C'est un outil didactique pour aider les étudiants ostéopathes à corriger leurs rapports de consultation.
+Tech Stack :
+* React 19 (Hooks, Functional Components)
+* TypeScript
+* Tailwind CSS (pour le styling via CDN ou utility classes)
+* Lucide React (pour les icônes)
+* Recharts (pour les graphiques de score)
+* @google/genai (SDK officiel Google Gemini)
+
+1. Fonctionnalités Principales
+1. Entrée de Données : L'utilisateur peut coller du texte ou "uploader" un fichier (PDF/TXT simulé) dans une zone de drag & drop.
+2. Analyse AI : L'app envoie le rapport à Gemini (modèle gemini-2.5-flash) pour une analyse critique.
+3. Interface Résultat (Split Screen) :
+    * Onglet Analyse : Affiche un score (PieChart), un résumé, des questions didactiques interactives (l'étudiant peut répondre et l'IA réévalue), et une liste d'erreurs logiques/cohérences.
+    * Onglet Rapport : Permet de basculer entre le rapport "Original" et "Corrigé".
+4. Spécificité du Rapport Corrigé (CRITIQUE) :
+    * Le rapport corrigé doit être affiché sous forme de cartes distinctes par section (Anamnèse, Status, etc.).
+    * Chaque carte possède un bouton "Copier" qui ne copie que le contenu du paragraphe (sans le titre).
+    * La structure de données reçue de l'IA doit être un tableau d'objets { title: string, content: string }.
+2. Règles Métier (System Prompt)
+L'intégration avec Gemini doit respecter scrupuleusement ces règles dans le SYSTEM_PROMPT :
+1. Exclusion Administrative : Le rapport corrigé ne doit JAMAIS contenir d'en-têtes, logos, adresses, ou listes de praticiens. Uniquement le contenu clinique.
+2. Nomenclature : Remplacer systématiquement "Hypothèse de travail" par "Hypothèse de diagnostic".
+3. Format JSON Strict : Le champ revised_report doit être un tableau (Array) d'objets. Le content de chaque objet ne doit PAS répéter le titre.
+3. Structure des Fichiers et Code Source
+Voici le code exact à implémenter. Recrée l'architecture suivante :
+📄 types.ts
+code
+TypeScript
+
+    
+export interface ReportSection {
+  title: string;
+  content: string;
+}
+
+export interface AnalysisResponse {
+  summary: string;
+  extracted_text?: string;
+  revised_report?: ReportSection[]; // Array d'objets
+  feedback_message?: string;
+  coherence_issues: Array<{ issue: string; explanation: string; }>;
+  clinical_logic_flaws: Array<{ flaw: string; explanation: string; }>;
+  missing_elements: string[];
+  didactic_questions: string[];
+  score: number;
+}
+
+export enum AnalysisStatus { IDLE = 'IDLE', LOADING = 'LOADING', SUCCESS = 'SUCCESS', ERROR = 'ERROR' }
+
+export type ReportData = 
+  | { type: 'text'; content: string }
+  | { type: 'file'; mimeType: string; data: string; fileName: string };
+
+export const EXAMPLE_REPORT = \`Concerne Madame Brooklyn SCHARDING... (insérer un exemple ici)\`;
+  
+📄 services/geminiService.ts
+(Implémente ce service avec le prompt système strict ci-dessous)
+code
+TypeScript
+
+    
+import { GoogleGenAI, Type, Schema } from "@google/genai";
+// ... imports
+
+const SYSTEM_PROMPT = \`
+Tu es un superviseur Ostéopathe Expert et pédagogue. Ton rôle est de corriger des rapports de consultation.
+
+1. **Analyse** : Cherche les incohérences, failles logiques et oublis.
+2. **Dialogue Didactique** : Pose des questions si nécessaire.
+3. **Correction par Sections ("revised_report")** : 
+    * **FORMAT STRICT** : Tableau d'objets distincts.
+    * **CONTENU** : Le champ 'content' contient UNIQUEMENT le texte corrigé, SANS le titre.
+    * **EXCLUSION STRICTE** : Supprime TOUTES les infos administratives (En-têtes, Adresses, Formules de politesse).
+    * **NOMENCLATURE** : Utilise "**Hypothèse de diagnostic**" au lieu de "Hypothèse de travail".
+\`;
+
+// Schema definition must include revised_report as TYPE_ARRAY of TYPE_OBJECT
+// ... Reste de l'implémentation standard Gemini
+  
+📄 components/ReportInput.tsx
+(Composant gérant le Drag & Drop, Textarea et l'état de chargement)
+📄 components/AnalysisResult.tsx
+(C'est ici que se trouve la logique UI critique)
+* Utilise un PieChart Recharts pour le score.
+* Gère les onglets "Analyse" et "Rapport".
+* Dans l'onglet Rapport (Vue Corrigé) : Boucle sur data.revised_report pour afficher des cartes.
+* Ajoute un bouton avec icône Clipboard dans le header de chaque carte pour copier uniquement section.content.
+📄 App.tsx
+(Layout principal avec Header, gestion de l'historique de session et orchestration)
+
+Instruction finale : Génère le code complet et fonctionnel pour cette application en t'assurant que le "Rapport Corrigé" est bien découpé par sections copiables individuellement et épuré de toute information administrative.
